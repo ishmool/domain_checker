@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Domain Checker - How It Works</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --border: #2a2d3a;
+    --text: #e0e0e6;
+    --muted: #8b8fa3;
+    --accent: #6c8cff;
+    --green: #4ade80;
+    --red: #f87171;
+    --amber: #fbbf24;
+    --code-bg: #141620;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 0 20px 80px;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+
+  header {
+    padding: 48px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 40px;
+  }
+  header h1 { font-size: 28px; font-weight: 600; margin-bottom: 8px; }
+  header p { color: var(--muted); font-size: 15px; }
+
+  h2 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 40px 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  h2 .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+  .card p { color: var(--muted); font-size: 14px; margin-bottom: 12px; }
+  .card p:last-child { margin-bottom: 0; }
+
+  code {
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    font-size: 13px;
+    color: var(--accent);
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    overflow-x: auto;
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+    margin: 12px 0;
+  }
+
+  /* Flow diagram */
+  .flow {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    margin: 24px 0;
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+  .flow-node {
+    flex: 1;
+    min-width: 140px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 14px;
+    text-align: center;
+    position: relative;
+  }
+  .flow-node .icon { font-size: 24px; margin-bottom: 6px; }
+  .flow-node .label { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .flow-node .desc { font-size: 11px; color: var(--muted); }
+  .flow-arrow {
+    display: flex;
+    align-items: center;
+    padding: 0 4px;
+    color: var(--border);
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  /* Response codes */
+  .responses {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin: 12px 0;
+  }
+  .resp-card {
+    background: var(--code-bg);
+    border-radius: 8px;
+    padding: 14px;
+    border-left: 3px solid var(--border);
+  }
+  .resp-card.ok { border-left-color: var(--green); }
+  .resp-card.notfound { border-left-color: var(--amber); }
+  .resp-card.err { border-left-color: var(--red); }
+  .resp-card .code { font-size: 13px; font-weight: 700; font-family: monospace; }
+  .resp-card.ok .code { color: var(--green); }
+  .resp-card.notfound .code { color: var(--amber); }
+  .resp-card.err .code { color: var(--red); }
+  .resp-card .meaning { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Stats bar */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin: 16px 0;
+  }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat .val { font-size: 22px; font-weight: 700; }
+  .stat .lbl { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* Output table */
+  .output-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin: 12px 0;
+  }
+  .output-table th {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 2px solid var(--border);
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .output-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    font-family: 'SF Mono', monospace;
+    font-size: 12px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge.yes { background: rgba(74, 222, 128, 0.15); color: var(--green); }
+  .badge.no { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
+  .badge.unk { background: rgba(248, 113, 113, 0.15); color: var(--red); }
+
+  .note {
+    background: rgba(108, 140, 255, 0.08);
+    border: 1px solid rgba(108, 140, 255, 0.2);
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-size: 13px;
+    color: var(--muted);
+    margin: 16px 0;
+  }
+  .note strong { color: var(--accent); }
+
+  .tag {
+    display: inline-block;
+    background: rgba(108, 140, 255, 0.12);
+    color: var(--accent);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-right: 4px;
+  }
+
+  ul { padding-left: 20px; margin: 8px 0; }
+  li { color: var(--muted); font-size: 14px; margin-bottom: 6px; }
+  li strong { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <h1>Domain Registration Checker</h1>
+  <p>Async Python script that checks 333K abandoned Wix Storefront domains against RDAP servers to determine registration status and registrar.</p>
+  <div style="margin-top: 12px;">
+    <span class="tag">Python 3.10</span>
+    <span class="tag">asyncio</span>
+    <span class="tag">httpx</span>
+    <span class="tag">RDAP</span>
+  </div>
+</header>
+
+<!-- ── Context ── -->
+<h2>Background</h2>
+<div class="card">
+  <p>Over a 6-month window (Feb-Aug 2026), <strong style="color: var(--text)">333,449 domains</strong> were searched on the Wix Storefront, shown as available, but never purchased through Wix. This script checks each one to find out: <strong style="color: var(--text)">is it still available, or did someone buy it from a competitor?</strong></p>
+  <p>Data source: <code>sandbox_ai.netanelc.sf_domain_abandoned_6m</code> via Quix, exported to CSV.</p>
+</div>
+
+<!-- ── Pipeline overview ── -->
+<h2><span class="step-num">1</span> Pipeline Overview</h2>
+
+<div class="flow">
+  <div class="flow-node">
+    <div class="icon">&#128462;</div>
+    <div class="label">Read CSV</div>
+    <div class="desc">Load 333K domains from Quix export</div>
+  </div>
+  <div class="flow-arrow">&#x2192;</div>
+  <div class="flow-node">
+    <div class="icon">&#127760;</div>
+    <div class="label">IANA Bootstrap</div>
+    <div class="desc">Map each TLD to its RDAP server</div>
+  </div>
+  <div class="flow-arrow">&#x2192;</div>
+  <div class="flow-node">
+    <div class="icon">&#128259;</div>
+    <div class="label">Async Lookup</div>
+    <div class="desc">15 concurrent RDAP queries</div>
+  </div>
+  <div class="flow-arrow">&#x2192;</div>
+  <div class="flow-node">
+    <div class="icon">&#128190;</div>
+    <div class="label">Write CSV</div>
+    <div class="desc">Flush every 200 domains</div>
+  </div>
+</div>
+
+<!-- ── RDAP ── -->
+<h2><span class="step-num">2</span> What is RDAP?</h2>
+<div class="card">
+  <p><strong style="color: var(--text)">Registration Data Access Protocol</strong> is the modern, standardized replacement for WHOIS. Unlike WHOIS (plain-text, inconsistent across registrars), RDAP returns structured JSON with a well-defined schema.</p>
+  <p>Each TLD registry operates its own RDAP server. IANA publishes a <strong style="color: var(--text)">bootstrap file</strong> that maps every TLD to the correct server URL. For example:</p>
+  <pre>"com"  ->  https://rdap.verisign.com/com/v1
+"org"  ->  https://rdap.org/
+"ai"   ->  https://rdap.nic.ai/</pre>
+  <p>A domain lookup is a simple HTTP GET:</p>
+  <pre>GET https://rdap.verisign.com/com/v1/domain/example.com
+Accept: application/rdap+json</pre>
+  <p><strong style="color: var(--text)">Free, no API key, no signup.</strong> Rate limits vary by registry (~5-15 req/s for .com).</p>
+</div>
+
+<!-- ── Bootstrap routing ── -->
+<h2><span class="step-num">3</span> TLD Routing</h2>
+<div class="card">
+  <p>The script fetches the IANA bootstrap file once and caches it for 24 hours. For each domain, it extracts the TLD by trying the <strong style="color: var(--text)">longest suffix first</strong>:</p>
+  <pre>domain: "loja.com.br"
+
+try "com.br" -> match! -> https://rdap.registro.br/
+(stops here, never tries "br" alone)</pre>
+  <p>This handles compound TLDs like <code>.co.uk</code>, <code>.com.au</code>, <code>.com.br</code> correctly.</p>
+  <p>If no RDAP server exists for a TLD (e.g. <code>.de</code> - DENIC doesn't support RDAP), the domain is marked <code>unknown</code>.</p>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="val">1,200</div><div class="lbl">TLDs in bootstrap</div></div>
+  <div class="stat"><div class="val">238</div><div class="lbl">TLDs in our dataset (>10 domains)</div></div>
+  <div class="stat"><div class="val">~40/s</div><div class="lbl">Observed throughput</div></div>
+  <div class="stat"><div class="val">~2.3 hrs</div><div class="lbl">Estimated runtime</div></div>
+</div>
+
+<!-- ── Async engine ── -->
+<h2><span class="step-num">4</span> Async Concurrency</h2>
+<div class="card">
+  <p>The script uses <code>asyncio</code> + <code>httpx.AsyncClient</code> to run up to <strong style="color: var(--text)">15 concurrent requests</strong> (configurable via <code>--concurrency</code>).</p>
+  <p>An <code>asyncio.Semaphore</code> caps inflight requests. Domains are processed in batches of 200, with results flushed to disk after each batch.</p>
+  <pre>semaphore = asyncio.Semaphore(15)
+
+async with semaphore:          # blocks if 15 already inflight
+    resp = await client.get(rdap_url, timeout=15)
+    #                        ^^ per-request timeout</pre>
+  <p>Why batches of 200? To balance memory (not 333K coroutines at once) with throughput (200 concurrent-ready tasks keeps the semaphore fed).</p>
+</div>
+
+<!-- ── Response handling ── -->
+<h2><span class="step-num">5</span> Response Handling</h2>
+<div class="card">
+  <p>Each RDAP response maps to one of three outcomes:</p>
+</div>
+<div class="responses">
+  <div class="resp-card ok">
+    <div class="code">HTTP 200</div>
+    <div class="meaning">Domain is registered. Parse JSON for registrar name, creation/expiry dates, status codes, and nameservers.</div>
+  </div>
+  <div class="resp-card notfound">
+    <div class="code">HTTP 404</div>
+    <div class="meaning">Domain is <strong>not registered</strong> (available). This is the standard RDAP "not found" response.</div>
+  </div>
+  <div class="resp-card err">
+    <div class="code">429 / timeout / other</div>
+    <div class="meaning">Marked as <code>unknown</code> with the error recorded. Can be retried with <code>--resume</code>.</div>
+  </div>
+</div>
+
+<!-- ── Parsing ── -->
+<h2><span class="step-num">6</span> Parsing RDAP JSON</h2>
+<div class="card">
+  <p>From a 200 response, the script extracts:</p>
+  <ul>
+    <li><strong>Registrar</strong> - from the <code>entities</code> array, the entity with <code>"roles": ["registrar"]</code>. Name comes from the vCard <code>fn</code> field.</li>
+    <li><strong>Created / Expires</strong> - from <code>events</code> with <code>eventAction</code> = <code>"registration"</code> or <code>"expiration"</code>.</li>
+    <li><strong>Status</strong> - EPP status codes like <code>client transfer prohibited</code>.</li>
+    <li><strong>Nameservers</strong> - from the <code>nameservers</code> array. Useful for detecting Wix DNS (<code>wixdns.net</code>).</li>
+  </ul>
+  <pre>{
+  "entities": [{
+    "roles": ["registrar"],
+    "vcardArray": ["vcard", [["fn", {}, "text", "GoDaddy.com, LLC"]]]
+  }],
+  "events": [
+    {"eventAction": "registration", "eventDate": "2026-05-14T19:55:40Z"},
+    {"eventAction": "expiration",   "eventDate": "2027-05-14T19:55:40Z"}
+  ],
+  "nameservers": [{"ldhName": "NS41.DOMAINCONTROL.COM"}],
+  "status": ["client transfer prohibited"]
+}</pre>
+</div>
+
+<!-- ── Output ── -->
+<h2><span class="step-num">7</span> Output Format</h2>
+<div class="card">
+  <p>Results are written to <code>domain_results.csv</code> with these columns:</p>
+</div>
+
+<table class="output-table">
+  <thead>
+    <tr><th>domain</th><th>registered</th><th>registrar</th><th>created</th><th>expires</th><th>nameservers</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>revivehernow.com</td>
+      <td><span class="badge yes">yes</span></td>
+      <td>GoDaddy.com, LLC</td>
+      <td>2026-05-14</td>
+      <td>2027-05-14</td>
+      <td>NS41.DOMAINCONTROL.COM</td>
+    </tr>
+    <tr>
+      <td>createnpost.com</td>
+      <td><span class="badge yes">yes</span></td>
+      <td>NameCheap, Inc.</td>
+      <td>2026-03-01</td>
+      <td>2027-03-01</td>
+      <td>NS8.WIXDNS.NET</td>
+    </tr>
+    <tr>
+      <td>some-available.com</td>
+      <td><span class="badge no">no</span></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>example.de</td>
+      <td><span class="badge unk">unknown</span></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td>no_rdap_server_for_tld</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- ── Resume ── -->
+<h2><span class="step-num">8</span> Resume Support</h2>
+<div class="card">
+  <p>If the script is interrupted (Ctrl+C, network drop, machine restart), re-run with <code>--resume</code>:</p>
+  <pre>python3 check_domains.py --concurrency 15 --resume</pre>
+  <p>It loads all domains from the existing output CSV into a set, skips them, and appends new results. Since results flush every 200 domains, you lose at most one batch.</p>
+</div>
+
+<!-- ── CLI ── -->
+<h2><span class="step-num">9</span> CLI Usage</h2>
+<div class="card">
+  <pre>python3 check_domains.py [OPTIONS]
+
+Options:
+  --concurrency N   Max parallel RDAP requests (default: 15)
+  --resume          Skip already-checked domains
+  --limit N         Only check first N domains (for testing)</pre>
+  <p style="margin-top: 12px;">Run in background:</p>
+  <pre>nohup python3 check_domains.py --concurrency 15 > run.log 2>&1 &
+tail -f run.log</pre>
+</div>
+
+<!-- ── Limitations ── -->
+<h2>Limitations</h2>
+<div class="card">
+  <ul>
+    <li><strong>No RDAP for some ccTLDs</strong> - <code>.de</code> (Germany), <code>.fr</code> (France via AFNIC), and others don't have RDAP. ~4,200 .de + ~2,900 .fr domains will be <code>unknown</code>.</li>
+    <li><strong>.com.br registrar</strong> - Brazil's registro.br doesn't always expose the registrar name in the RDAP response (the entity exists but has no vCard).</li>
+    <li><strong>Rate limits</strong> - Verisign (.com/.net) allows ~10 req/s. At concurrency 15 with mixed TLDs, this is usually fine. If you see many <code>429</code> errors, lower concurrency.</li>
+    <li><strong>Point-in-time snapshot</strong> - Results reflect registration status at the time of the run. Domains can be registered or dropped after.</li>
+  </ul>
+</div>
+
+<div class="note">
+  <strong>Key insight from the test run:</strong> The first 10 domains (highest-intent: submitted payment, later connected to Wix) were 100% registered elsewhere. 6 of 10 pointed nameservers at <code>wixdns.net</code> - users who bought the domain from GoDaddy/Namecheap/Spaceship and connected it back to their Wix site.
+</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,7 @@
+*.csv
+*.log
+*.json
+__pycache__/
+.rdap_bootstrap.json
+.venv/
+*.pyc
